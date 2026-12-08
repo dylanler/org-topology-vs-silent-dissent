@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+.venv/
+blog/node_modules/
+blog/dist/
+paper/*.aux
+paper/*.log
+paper/*.out
+paper/*.bbl
+paper/*.blg
+paper/*.fls
+paper/*.fdb_latexmk
+.DS_Store

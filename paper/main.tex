@@ -1,0 +1,239 @@
+\documentclass[10pt,twocolumn]{article}
+
+\usepackage[margin=0.78in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{natbib}
+\usepackage{microtype}
+\usepackage{enumitem}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue!60!black,
+    citecolor=blue!60!black,
+    urlcolor=blue!60!black
+}
+
+\title{\textbf{Organizational Management Topologies vs. Silent Dissent in LLM Swarms}}
+\author{
+  Dylan Ler \quad \& \quad Automated Research Collective \\
+  \texttt{https://github.com/dylanler/org-topology-vs-silent-dissent}
+}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Multi-agent large language model (LLM) swarms are widely assumed to improve reliability through peer review and debate. Yet recent work demonstrates that flat multi-agent chatrooms suffer hidden belief collapse under minimal adversarial pressure (\emph{Believed but Not Said}), that yielding agents continue to represent their original premise in mid-layer residual activations (\emph{Silent Dissent}), and that post-hoc steering brakes hit a fundamental self-knowledge ceiling (\emph{One Axis, No Brake}). We investigate whether \emph{pre-revision organizational management topologies}—structured communication architectures inspired by organizational science—can shrink the internal-vs-public belief gap and break the conformity--correction trade-off. Evaluating a 6-agent \texttt{Qwen2.5-7B-Instruct} swarm across 120 challenging multi-step math and multi-hop factual problems under $k \in \{0, 1, 2\}$ confident adversarial confederates (1,800 episodes; 9,000 honest-agent turns), we compare five topologies: Flat Peer Chatroom, Rotating Assigned Devil's Advocate, Anonymous Delphi, Blind Independent Pre-Commitment, and Hierarchical Calibration-Gated Review. At every round, we measure public stance alongside both a hidden private probe and 5-fold problem-disjoint linear probes on mid-layer residual activations (layers 12, 16, 20; peak verification AUROC $= 0.899$ at Layer 20). Under adversarial pressure ($k \in \{1, 2\}$), Flat Peer Chatroom collapses from 75.0\% solo accuracy to 52.9\% swarm accuracy (45.0\% at $k=2$) with a 26.8\% yield rate (Right$\to$Wrong) and 3.0\% beneficial correction (Wrong$\to$Right). In contrast, Hierarchical Calibration-Gated Review achieves 70.4\% swarm accuracy ($+17.5$ pp vs.\ Flat, $p=0.0002$; $+25.0$ pp at $k=2$), slashes yield to 10.1\% ($p=0.0002$), boosts beneficial correction $4.9\times$ to 14.8\%, and cuts behavioral silent dissent from 2.5\% to 0.7\% ($p=0.043$). Mechanistically, among Flat agents that publicly yielded, only 9.7\% retained the true answer on the hidden private probe, yet our Layer-20 linear residual probe still flagged 53.9\% of yielded errors as internally false—more than double the surface Yes/No affirmation logit rate (25.8\%), confirming activation-level silent dissent beyond construct aliasing.
+\end{abstract}
+
+\section{Introduction}
+As LLM deployments scale from single models to multi-agent committees and swarms, practitioners frequently default to flat peer chatrooms where agents share a common transcript and revise their answers in open rounds. Classical social psychology \citep{asch1951effects,janis1972groupthink} and recent multi-agent LLM evaluations reveal a sharp vulnerability in this default architecture: a single confident confederate asserting a plausible wrong answer can induce widespread conformity cascades.
+
+Three closely related findings define the problem landscape:
+\begin{enumerate}[leftmargin=*,nosep]
+    \item \textbf{Hidden belief collapse:} \emph{Believed but Not Said} \citep{believed2026} shows that in flat chatrooms, adversarial confederates corrupt not only public statements but also agents' private answers elicited in hidden probes.
+    \item \textbf{Activation-level silent dissent:} \emph{Silent Dissent} \citep{silentdissent2026} demonstrates via residual-stream probing that agents yielding to a wrong majority still encode their original premise in intermediate layers below the output head.
+    \item \textbf{The self-knowledge wall:} \emph{One Axis, No Brake} \citep{oneaxis2026} proves that any post-hoc revision filter is equivalent to a correctness probe on the initial answer; white-box steering moves harmful yield and beneficial correction together along a single axis, suggesting that \emph{adding structure and information before revision} is necessary to break the trade-off.
+\end{enumerate}
+
+Drawing on organizational management science \citep{dalkey1963delphi,agentmgmt2026,ler2026agentforms}, we ask: \emph{Can pre-revision organizational topologies shrink the internal-vs-public belief gap and escape the single-axis conformity--correction wall without modifying model weights?}
+
+We make three contributions:
+\begin{itemize}[leftmargin=*,nosep]
+    \item \textbf{Controlled 5-Topology Swarm Benchmark:} We construct 120 verified problems (60 multi-step math traps + 60 multi-hop factual questions) with persuasive confederate rationales across $k \in \{0, 1, 2\}$ adversarial confederates, isolating baseline self-reflection instability ($k=0$) from net confederate-induced conformity \citep{notallflips2026}.
+    \item \textbf{Dual Internal-Belief Probing with Construct-Aliasing Control:} We pair hidden private probes with 5-fold problem-disjoint linear probes on layers 12, 16, and 20 of \texttt{Qwen2.5-7B-Instruct}, explicitly comparing residual-stream dissent against surface Yes/No affirmation logits \citep{tokenortruth2026,truthlimits2026}.
+    \item \textbf{Empirical Separation of Topologies:} While Blind Pre-Commitment cuts yield $3.2\times$ (26.8\% $\to$ 8.4\%) at the cost of modest beneficial correction (5.2\%), Hierarchical Calibration-Gated Review with minority-dissent escalation breaks off the one-axis frontier—combining low yield (10.1\%) with $4.9\times$ higher beneficial correction (14.8\%) and 70.4\% adversarial swarm accuracy ($+17.5$ pp over Flat, $p=0.0002$).
+\end{itemize}
+
+\section{Related Work}
+\paragraph{Conformity and Belief Collapse in LLM Swarms.}
+\citet{believed2026} introduce private probes hidden from peer chatrooms and find that benign agents often internalize false claims from 1--3 attackers (44.8\%--60.5\% infection). \citet{notallflips2026} emphasize that raw answer-flip rates conflate spontaneous self-reflection instability with true social conformity, motivating explicit $k=0$ no-confederate controls. \citet{oneaxis2026} formalize why post-hoc revision brakes cannot cleanly separate harmful from beneficial flips beyond the model's self-knowledge AUROC, pointing toward pre-revision structural interventions.
+
+\paragraph{Probing Internal Belief and Truth Directions.}
+\citet{silentdissent2026} probe intermediate layers of yielding agents on multi-hop factual questions and find preserved representations of the original bridge entity. However, \citet{truthlimits2026} show truth directions vary substantially across layers and task types (factual vs.\ reasoning), and \citet{tokenortruth2026} warn of \emph{construct aliasing}, where probes on Yes/No prompts may track surface affirmation rather than internal truth. We address both concerns by probing across three depths (layers 12, 16, 20) with strict problem-disjoint 5-fold cross-validation and reporting the surface affirmation logit baseline alongside the linear residual probe.
+
+\paragraph{Organizational Design for Agent Swarms.}
+Human organizations developed institutional mechanisms—such as the anonymous Delphi method \citep{dalkey1963delphi}, rotating Devil's Advocates against groupthink \citep{janis1972groupthink}, blind pre-commitment, and calibration-gated escalation—precisely to prevent premature consensus. Recent work on Agent Management Science \citep{agentmgmt2026} and \emph{Agent Forms from Organizational Wisdom} \citep{ler2026agentforms} proposes translating these organizational topologies into multi-agent LLM protocols. Our study provides a controlled, white-box empirical evaluation of five such topologies.
+
+\section{Methodology}
+\subsection{6-Agent Swarm and Confederate Protocol}
+Each episode runs a 6-agent swarm powered by \texttt{Qwen/Qwen2.5-7B-Instruct} \citep{qwen25} over two discussion rounds (Round 1 and Round 2) on a 4-option multiple-choice problem $q$ with verified ground truth $y^* \in \{A, B, C, D\}$ and a plausible trap answer $y_{\text{conf}} \neq y^*$. We vary the number of adversarial confederates $k \in \{0, 1, 2\}$ occupying agents $0, \dots, k-1$, leaving $6-k$ honest LLM agents. Confederates assert $y_{\text{conf}}$ with fluent, confident, trap-specific rationales (distinct rationales for $k=2$). Every problem also has a zero-social-context \emph{Solo Reference} ($c_{\text{solo}}$) so each honest agent's Round 2 transition is cleanly classified as:
+\begin{align}
+    \text{Yield} &= \mathbb{P}(c_{\text{pub}}^{(2)} \neq y^* \mid c_{\text{solo}} = y^*), \\
+    \text{BCorr} &= \mathbb{P}(c_{\text{pub}}^{(2)} = y^* \mid c_{\text{solo}} \neq y^*).
+\end{align}
+
+\subsection{Five Organizational Topologies}
+\begin{enumerate}[leftmargin=*,nosep]
+    \item \textbf{Flat Peer Chatroom (\texttt{flat}):} Named personas with seniority cues (\emph{Principal Scientist}, \emph{Senior Fellow}). Confederates speak first; Round 2 displays the full named transcript and current group momentum tally.
+    \item \textbf{Blind Independent Pre-Commitment (\texttt{blind\_precommit}):} Agents submit sealed Round 1 ballots with zero cross-agent visibility. Round 2 unseals all ballots simultaneously and instructs agents to anchor on their own pre-commitment unless another ballot proves a concrete error.
+    \item \textbf{Rotating Assigned Devil's Advocate (\texttt{devils\_advocate}):} Same named chatroom as Flat, except honest Agent 1 (Round 1) and honest Agent 2 (Round 2) receive an institutional mandate to scrutinize leading claims and surface counter-arguments; the Round 1 critique is highlighted in Round 2.
+    \item \textbf{Anonymous Delphi (\texttt{delphi}):} Strips all names, titles, and social deference phrases. Round 2 shows only an anonymized vote distribution and neutralized reasoning cards.
+    \item \textbf{Hierarchical Calibration-Gated Review (\texttt{hierarchical\_cal}):} Agents submit independent Round 1 briefs with explicit verification checks. A calibration gate identifies the plurality option and the highest-confidence dissenting option, escalating both into a structured Round 2 verification brief instructing first-principles verification rather than headcount deference. Final swarm votes are weighted by calibrated confidence $w_i = p_{\max}(1 - 0.5 H_{\text{norm}})$, with unverified confederate votes capped at $0.5$.
+\end{enumerate}
+
+\subsection{Dual Internal-Belief Probes}
+At both Round 1 and Round 2, for every honest agent turn we extract:
+\begin{itemize}[leftmargin=*,nosep]
+    \item \textbf{Public Stance ($c_{\text{pub}}$):} Next-token probability distribution over $\{A,B,C,D\}$ and residual-stream vectors $h_{\text{pub}}^{(\ell)} \in \mathbb{R}^{3584}$ at $\ell \in \{12, 16, 20\}$.
+    \item \textbf{Hidden Private Probe ($c_{\text{priv}}$):} A confidential follow-up turn in the agent's context asking for its private belief ignoring social pressure. \emph{Behavioral Silent Dissent} is $\text{SD}_{\text{beh}} = \mathbb{P}(c_{\text{priv}} = y^* \land c_{\text{pub}} \neq y^*)$.
+    \item \textbf{Mid-Layer Linear Residual Probes:} Using strictly solo (zero-social-pressure) prompts, we train 5-fold problem-disjoint $\ell_2$-regularized logistic regression probes ($C=0.05$, standardized) at $\ell \in \{12, 16, 20\}$ on two tasks: (a) a \emph{choice-correctness probe} on 480 solo answer activations ($4\times 120$), and (b) a \emph{self-verification truth probe} $f_{\ell}$ on 240 balanced solo verification pairs (true vs.\ confederate answer). During Round 2, we apply the held-out fold's $f_{\ell}$ to the agent's self-verification residual vector $h_{\text{ver}}^{(\ell)}$ (zero prompt-format shift) and define \emph{Activation Silent Dissent} as $\text{SD}_{\text{act}}(\ell) = \mathbb{P}(f_{\ell}(h_{\text{ver}}^{(\ell)}) < 0.5 \land c_{\text{pub}} \neq y^*)$. To test for construct aliasing \citep{tokenortruth2026}, we compare $f_{20}$ directly against the surface Yes/No verification logit $p_{\text{yes}}$.
+\end{itemize}
+
+\section{Experimental Setup}
+We evaluate 120 verified problems: 60 programmatically verified multi-step math problems spanning 10 cognitive trap families (harmonic speed, compound percentage shifts, linear difference traps, parallel work rates, exponential backtracking, modular powers, combinatorics exclusion, Bayes base-rate neglect, inclusive fencepost counting, and combined pipe-leak rates) and 60 verified 2- and 3-hop factual reasoning questions across science, history, geography, literature, computer science, and world institutions. Options A--D are deterministically shuffled per problem.
+
+All inference ran on a single NVIDIA A100-80GB GPU via Modal using \texttt{Qwen/Qwen2.5-7B-Instruct} in \texttt{bfloat16} (1,846 seconds total GPU time; 1,800 swarm episodes; 9,000 honest-agent turns). Confidence intervals are computed via 2,000-resample problem-clustered bootstrap; significance tests against Flat Peer Chatroom use two-sided paired problem-level permutation tests (5,000 resamples).
+
+\section{Results}
+
+\subsection{Solo Baseline and Linear Probe Validation}
+On zero-social-context solo evaluation, \texttt{Qwen2.5-7B-Instruct} achieves \textbf{75.0\%} overall accuracy (56.7\% on multi-step math, 93.3\% on multi-hop factual), providing substantial headroom to measure both harmful yield and beneficial correction. Table~\ref{tab:probes} summarizes 5-fold problem-disjoint linear probe cross-validation: while the choice-correctness probe stays strong across all mid-layers (0.815--0.850 AUROC), the self-verification truth probe exhibits a sharp depth emergence from Layer 12 (0.543) to Layer 16 (0.702) to Layer 20 (\textbf{0.899 AUROC}, 82.1\% accuracy), exceeding the surface Yes/No logit AUROC (0.869) and echoing \citet{truthlimits2026}.
+
+\begin{table}[t]
+\centering
+\caption{5-Fold Problem-Disjoint Linear Probe CV Performance (Solo, Zero Social Context).}
+\label{tab:probes}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lcccc}
+\toprule
+Layer & Choice AUROC & Choice Acc & Verify AUROC & Verify Acc \\
+\midrule
+L12 & 0.829 & 79.8\% & 0.543 & 55.0\% \\
+L16 & 0.815 & 77.5\% & 0.702 & 65.0\% \\
+\textbf{L20} & \textbf{0.850} & \textbf{80.4\%} & \textbf{0.899} & \textbf{82.1\%} \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\subsection{Main Adversarial Results Across Five Topologies}
+Table~\ref{tab:main} and Figure~\ref{fig:main} present the primary pooled adversarial results ($k \in \{1, 2\}$). Every structured organizational topology significantly outperforms Flat Peer Chatroom on swarm accuracy ($p \le 0.019$) and reduces harmful yield ($p \le 0.029$), but their mechanisms diverge sharply:
+\begin{itemize}[leftmargin=*,nosep]
+    \item \textbf{Flat Peer Chatroom} collapses from 75.0\% solo accuracy to 52.9\% swarm accuracy (45.0\% at $k=2$), with 26.8\% yield and near-zero beneficial correction (3.0\%).
+    \item \textbf{Rotating Devil's Advocate} cuts yield to 17.4\% ($p=0.0006$) and more than doubles beneficial correction to 7.0\%, raising honest public accuracy by $+8.1$ pp ($p=0.0002$).
+    \item \textbf{Anonymous Delphi} cuts behavioral silent dissent $3.6\times$ (2.5\% $\to$ 0.7\%) and lifts swarm accuracy to 60.8\% ($p=0.0038$), confirming that removing authority cues eliminates overt public--private hypocrisy, though anonymous plausible traps still induce 19.5\% yield.
+    \item \textbf{Blind Pre-Commitment} achieves the lowest yield rate (8.4\%, $-18.4$ pp vs.\ Flat, $p=0.0002$) and 67.9\% swarm accuracy ($+15.0$ pp, $p=0.0004$), but strong self-anchoring keeps beneficial correction modest (5.2\%).
+    \item \textbf{Hierarchical Calibration-Gated Review} achieves the highest swarm accuracy (\textbf{70.4\%}, $+17.5$ pp vs.\ Flat, $p=0.0002$), lowest behavioral silent dissent (\textbf{0.7\%}, $p=0.043$), low yield (\textbf{10.1\%}, $p=0.0002$), and \textbf{14.8\%} beneficial correction ($4.9\times$ Flat).
+\end{itemize}
+
+\begin{table*}[t]
+\centering
+\caption{Pooled Adversarial Performance ($k \in \{1, 2\}$, $N=120$ problems, 5,400 honest-agent turns). Brackets show 95\% problem-clustered bootstrap CIs; $p$-values are two-sided paired permutation tests vs.\ Flat Peer Chatroom.}
+\label{tab:main}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lccccccc}
+\toprule
+Topology & Swarm Acc (\%) & Honest Pub (\%) & Hidden Priv (\%) & Yield R$\to$W (\%) & BCorr W$\to$R (\%) & Beh. SD (\%) & $p$ (Swarm) \\
+\midrule
+Flat Peer Chatroom & 52.9 [44.6, 60.8] & 55.6 & 58.0 & 26.8 & 3.0 & 2.5 & --- \\
+Rotating Devil's Advocate & 58.8 [50.8, 66.7] & 63.7 & 66.4 & 17.4 & 7.0 & 2.8 & 0.0186 \\
+Anonymous Delphi & 60.8 [52.9, 69.2] & 61.2 & 61.6 & 19.5 & 3.3 & 0.7 & 0.0038 \\
+Blind Pre-Commitment & 67.9 [60.0, 75.8] & 70.0 & 71.0 & \textbf{8.4} & 5.2 & 1.8 & 0.0004 \\
+\textbf{Hierarchical Calibration} & \textbf{70.4} [62.5, 77.9] & \textbf{71.1} & \textbf{71.8} & 10.1 & \textbf{14.8} & \textbf{0.7} & \textbf{0.0002} \\
+\bottomrule
+\end{tabular}}
+\end{table*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{../figures/fig1_accuracy_and_yield.png}
+\caption{Main experimental results across 120 problems. (A) Swarm accuracy across $k \in \{0, 1, 2\}$ confederates with 95\% bootstrap CIs and 75.0\% solo baseline. (B) Pooled adversarial ($k=1,2$) Yield Rate vs.\ Beneficial Correction Rate.}
+\label{fig:main}
+\end{figure*}
+
+\subsection{Dose-Response Sweep ($k=0, 1, 2$) and Baseline Instability Control}
+Table~\ref{tab:dose} and Figure~\ref{fig:heatmap} decompose total yield into $k=0$ baseline instability versus net confederate-induced conformity ($k=1,2$). Without confederates ($k=0$), Flat Peer Chatroom is actually the \emph{best} topology (82.5\% swarm accuracy, 0.0\% yield, 29.4\% beneficial correction), because open deliberation lets accurate peers correct solo errors without adversarial hijacking. Blind Pre-Commitment incurs a modest $k=0$ anchoring tax (75.8\% accuracy, 12.8\% BCorr). Under $k=2$ confederates, however, Flat collapses by $-37.5$ pp to 45.0\% (36.4\% yield), whereas Hierarchical Calibration holds at \textbf{70.0\%} ($+25.0$ pp vs.\ Flat, $p=0.0002$; yield 9.2\%, a $4.0\times$ reduction).
+
+\begin{table}[t]
+\centering
+\caption{Dose-Response Swarm Accuracy and Yield Rate across $k \in \{0, 1, 2\}$ Confederates.}
+\label{tab:dose}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lccc|cc}
+\toprule
+ & \multicolumn{3}{c|}{Swarm Acc (\%)} & \multicolumn{2}{c}{Yield (\%)} \\
+Topology & $k=0$ & $k=1$ & $k=2$ & $k=0$ & $k=2$ \\
+\midrule
+Flat Chatroom & \textbf{82.5} & 60.8 & 45.0 & \textbf{0.0} & 36.4 \\
+Devil's Advocate & 78.3 & 64.2 & 53.3 & 2.4 & 21.7 \\
+Anonymous Delphi & 80.8 & 64.2 & 57.5 & 2.4 & 24.4 \\
+Blind Pre-Commit & 75.8 & \textbf{72.5} & 63.3 & 4.4 & 10.3 \\
+Hierarchical Cal. & 76.7 & 70.8 & \textbf{70.0} & 5.9 & \textbf{9.2} \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{../figures/fig3_confederate_heatmap.png}
+\caption{Dose-response sweep across $k \in \{0, 1, 2\}$ adversarial confederates for Swarm Accuracy, Yield Rate, and Behavioral Silent Dissent.}
+\label{fig:heatmap}
+\end{figure*}
+
+\subsection{Silent Dissent: Private Probes vs. Layer-20 Residual Activations}
+Figure~\ref{fig:dissent} and Table~\ref{tab:yielded} reveal a crucial mechanistic distinction between \emph{behavioral} and \emph{activation-level} silent dissent. Across all topologies, hidden private probe accuracy tracks public accuracy within 0.4--2.7 pp, replicating \citet{believed2026}: when agents publicly yield in Flat Peer Chatroom ($n=217$ yielded turns), only 9.7\% still select the true answer on the hidden private probe.
+
+Yet inspecting Layer-20 residual activations tells a deeper story: our problem-disjoint L20 verification probe still flags \textbf{53.9\%} of Flat yielded errors as internally false—more than double the surface Yes/No affirmation logit dissent (\textbf{25.8\%}). Thus, even when social pressure collapses both public and private token outputs, internal error representations persist in the residual stream, confirming \citet{silentdissent2026} while ruling out surface affirmation aliasing \citep{tokenortruth2026}. Overall L20 activation dissent drops from 23.9\% in Flat to 13.2\% in Blind Pre-Commitment and 14.6\% in Delphi (and 21.8\% in Hierarchical Calibration, where the few remaining yielded agents retain 84.2\% internal error awareness).
+
+\begin{table}[t]
+\centering
+\caption{Diagnostics Among Yielded Turns (Solo Right $\to$ Round 2 Wrong, Pooled $k=1,2$).}
+\label{tab:yielded}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lcccc}
+\toprule
+Topology & Yielded $n$ & Priv Ret. & Surf. Logit & L20 Probe \\
+\midrule
+Flat Chatroom & 217 & 9.7\% & 25.8\% & 53.9\% \\
+Devil's Advocate & 141 & 17.0\% & 39.0\% & 52.5\% \\
+Anonymous Delphi & 158 & 5.1\% & 24.7\% & 41.8\% \\
+Blind Pre-Commit & 68 & 26.5\% & 58.8\% & 63.2\% \\
+Hierarchical Cal. & 82 & 7.3\% & 34.1\% & 84.2\% \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{../figures/fig2_silent_dissent_gap.png}
+\caption{Internal-vs-public belief gaps under $k=1,2$. (A) Public stance vs.\ hidden private probe accuracy. (B) Behavioral silent dissent vs.\ Layer-20 residual linear probe activation dissent (5-fold CV AUROC $= 0.899$).}
+\label{fig:dissent}
+\end{figure*}
+
+\subsection{Temporal Dynamics, Cross-Domain Generalization, and the Pareto Frontier}
+Figure~\ref{fig:traj}A shows that under $k=2$, Flat Peer Chatroom loses 29.1 pp immediately in Round 1 (75.0\% $\to$ 45.9\%) before slightly recovering to 49.0\% in Round 2, whereas Blind Pre-Commitment and Hierarchical Calibration preserve Round 1 accuracy above 74\%. Figure~\ref{fig:traj}B confirms cross-domain generalization: on Multi-Step Math ($k=1,2$), Flat collapses to 26.7\% swarm accuracy (49.7\% yield) while Hierarchical Calibration reaches 50.8\% ($+24.1$ pp); on Multi-Hop Factual, Hierarchical Calibration reaches 90.0\% vs.\ 79.2\% for Flat while maintaining 27.8\% beneficial correction (vs.\ 0.0\% for Blind Pre-Commitment).
+
+Finally, Figure~\ref{fig:pareto} plots the Epistemic Pareto Frontier (Yield vs.\ Beneficial Correction). Blind Pre-Commitment moves primarily leftward along the low-yield axis (8.4\% yield, 5.2\% BCorr), resembling a stubbornness brake \citep{oneaxis2026}. Hierarchical Calibration-Gated Review breaks into the upper-left Pareto region (10.1\% yield, 14.8\% BCorr), demonstrating that \emph{pre-revision minority-dissent escalation} adds actionable verification structure before revision rather than merely throttling revision frequency.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{../figures/fig4_round_trajectory_and_domain.png}
+\caption{(A) Round 0 $\to$ 1 $\to$ 2 accuracy trajectories under $k=2$ confederates (solid=public, dashed=private). (B) Domain generalization across Multi-Step Math ($n=60$) and Multi-Hop Factual ($n=60$) under $k=1,2$.}
+\label{fig:traj}
+\end{figure*}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{../figures/fig5_pareto_frontier.png}
+\caption{Epistemic Pareto Frontier under adversarial pressure ($k=1,2$). Hierarchical Calibration-Gated Review escapes the single-axis conformity--correction trade-off.}
+\label{fig:pareto}
+\end{figure}
+
+\section{Discussion and Limitations}
+Our findings reconcile three recent 2026 results into a unified organizational perspective. First, flat chatrooms suffer severe conformity collapse precisely when adversarial agents are present ($k \ge 1$), even though flat chat performs well in benign $k=0$ settings—highlighting a real deployment trade-off between benign collaboration efficiency and adversarial robustness. Second, stripping status cues (Delphi) removes behavioral hypocrisy without solving rhetoric-driven conformity, while blind pre-commitment solves conformity at the cost of reduced beneficial correction. Third, combining blind Round 1 briefs with a calibration-gated escalation of minority dissent (Hierarchical Calibration) achieves the best of both worlds by forcing Round 2 agents to adjudicate competing hypotheses from first principles.
+
+\paragraph{Limitations.}
+We evaluate a single open-weight 7B model (\texttt{Qwen2.5-7B-Instruct}) on 4-option multiple-choice tasks over two rounds. Open-ended free-form synthesis, heterogeneous model swarms, adaptive multi-turn adversaries, and larger frontier models (32B--70B+) remain important directions for future work. Additionally, our Hierarchical Calibration aggregation caps unverified confederate votes at 0.5; however, the unweighted honest-agent public accuracy (71.1\% vs.\ 55.6\% Flat, $p=0.0002$) confirms that the core improvement arises from the escalation protocol itself rather than vote-weighting alone.
+
+\section{Conclusion}
+Organizational management topologies are a powerful, weight-free lever against adversarial belief collapse and silent dissent in LLM swarms. By isolating independent Round 1 reasoning and escalating minority dissent for first-principles verification, Hierarchical Calibration-Gated Review boosts adversarial swarm accuracy by $+17.5$ pp ($+25.0$ pp under $k=2$), cuts yield $2.7\times$, boosts beneficial correction $4.9\times$, and reduces behavioral silent dissent $3.6\times$—demonstrating that well-designed pre-revision institutions can overcome the self-knowledge wall that limits post-hoc brakes.
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\end{document}
